@@ -2,6 +2,8 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import {
   rupiah,
+  formatAngkaRibuan,
+  parseAngkaRibuan,
   normalisasiWa,
   waValid,
   tampilWa,
@@ -16,6 +18,19 @@ describe("Format & Validation Utilities", () => {
     assert.equal(rupiah(0), "Rp0");
     assert.equal(rupiah(45000), "Rp45.000");
     assert.equal(rupiah(150000), "Rp150.000");
+  });
+
+  test("formatAngkaRibuan() and parseAngkaRibuan() format and parse dot-separated integers", () => {
+    assert.equal(formatAngkaRibuan("30000"), "30.000");
+    assert.equal(formatAngkaRibuan(1500000), "1.500.000");
+    assert.equal(formatAngkaRibuan("001500"), "1.500");
+    assert.equal(formatAngkaRibuan("0"), "0");
+    assert.equal(formatAngkaRibuan(0), "0");
+    assert.equal(formatAngkaRibuan(""), "");
+    assert.equal(formatAngkaRibuan(Number.NaN), "");
+    assert.equal(parseAngkaRibuan("30.000"), 30000);
+    assert.equal(parseAngkaRibuan("1.500.000"), 1500000);
+    assert.equal(parseAngkaRibuan(""), 0);
   });
 
   test("normalisasiWa() converts 08... and +62... to standard 62...", () => {

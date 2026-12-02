@@ -176,3 +176,41 @@ export const menuSchema = z.object({
 });
 
 export type MenuFormValues = z.infer<typeof menuSchema>;
+
+// ---------- POS Kasir ----------
+
+export const posSettingsSchema = z.object({
+  base_price: angka("Harga dasar cup", 1000),
+  free_topping_limit: angka("Batas topping gratis", 0),
+  extra_topping_price: angka("Biaya topping tambahan", 0),
+  store_name: z
+    .string()
+    .trim()
+    .min(2, "Nama toko minimal 2 karakter")
+    .max(60, "Nama toko maksimal 60 karakter"),
+});
+
+export type PosSettingsFormValues = z.infer<typeof posSettingsSchema>;
+
+export const posOpenSessionSchema = z.object({
+  location_note: z.string().trim().max(120, "Nama event / lokasi maksimal 120 karakter"),
+});
+
+export type PosOpenSessionValues = z.infer<typeof posOpenSessionSchema>;
+
+export const posCloseSessionSchema = z.object({
+  actual_qris: angka("Total mutasi QRIS", 0).nullable(),
+  close_notes: z.string().trim().max(300, "Catatan tutup sesi maksimal 300 karakter"),
+});
+
+export type PosCloseSessionValues = z.infer<typeof posCloseSessionSchema>;
+
+export const posVoidSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(3, "Alasan pembatalan minimal 3 karakter")
+    .max(200, "Alasan pembatalan maksimal 200 karakter"),
+});
+
+export type PosVoidValues = z.infer<typeof posVoidSchema>;

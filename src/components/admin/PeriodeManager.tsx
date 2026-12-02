@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { useForm, type Resolver } from "react-hook-form";
+import { Controller, useForm, type Control, type Resolver } from "react-hook-form";
 import { toast } from "sonner";
 import { BarisUrut } from "@/components/admin/BarisUrut";
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Field, describedBy } from "@/components/public/Field";
 import { pesanDb, pindah } from "@/lib/admin";
 import {
+  formatAngkaRibuan,
   hitungMinTimePickerWib,
   inputWibKeIso,
   isoKeInputWib,
@@ -301,6 +302,45 @@ export function PeriodeManager({ periods, titik, terpesanMap = {} }: PeriodeMana
 
 type NilaiPeriode = Omit<PoPeriod, "id" | "is_active">;
 
+function AngkaRibuanInput({
+  id,
+  name,
+  control,
+  invalid,
+  ariaDescribedBy,
+}: {
+  id: string;
+  name: "minggu" | "harga" | "kuota" | "maks_per_order" | "maks_topping";
+  control: Control<PeriodeFormValues>;
+  invalid: boolean;
+  ariaDescribedBy?: string;
+}) {
+  return (
+    <Controller
+      name={name}
+      control={control}
+      render={({ field }) => (
+        <Input
+          id={id}
+          type="text"
+          inputMode="numeric"
+          className="h-11 tabular-nums"
+          aria-invalid={invalid}
+          aria-describedby={ariaDescribedBy}
+          value={formatAngkaRibuan(field.value)}
+          onChange={(e) => {
+            const digits = e.target.value.replace(/\D/g, "");
+            field.onChange(digits ? Number(digits) : Number.NaN);
+          }}
+          onBlur={field.onBlur}
+          name={field.name}
+          ref={field.ref}
+        />
+      )}
+    />
+  );
+}
+
 function PeriodeForm({
   period,
   cupTerpesan,
@@ -331,6 +371,7 @@ function PeriodeForm({
   const [sibuk, setSibuk] = useState(false);
 
   const {
+    control,
     register,
     handleSubmit,
     formState: { errors },
@@ -440,7 +481,6 @@ function PeriodeForm({
     setSibuk(false);
   }
 
-  const angka = (nama: keyof PeriodeFormValues) => register(nama, { valueAsNumber: true });
   const err = (nama: keyof PeriodeFormValues) => errors[nama]?.message;
   const d = (id: string, hint?: string) => describedBy(id, hint, err(id as keyof PeriodeFormValues));
 
@@ -461,14 +501,12 @@ function PeriodeForm({
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field id="minggu" label="Minggu / Batch ke-" error={err("minggu")}>
-          <Input
+          <AngkaRibuanInput
             id="minggu"
-            type="number"
-            inputMode="numeric"
-            className="h-11"
-            aria-invalid={!!err("minggu")}
-            aria-describedby={d("minggu")}
-            {...angka("minggu")}
+            name="minggu"
+            control={control}
+            invalid={!!err("minggu")}
+            ariaDescribedBy={d("minggu")}
           />
         </Field>
         <Field id="nama" label="Nama Batch PO" error={err("nama")}>
@@ -481,14 +519,12 @@ function PeriodeForm({
           />
         </Field>
         <Field id="harga" label="Harga per Cup (Rp)" error={err("harga")}>
-          <Input
+          <AngkaRibuanInput
             id="harga"
-            type="number"
-            inputMode="numeric"
-            className="h-11"
-            aria-invalid={!!err("harga")}
-            aria-describedby={d("harga")}
-            {...angka("harga")}
+            name="harga"
+            control={control}
+            invalid={!!err("harga")}
+            ariaDescribedBy={d("harga")}
           />
         </Field>
         <Field
@@ -497,36 +533,30 @@ function PeriodeForm({
           hint={cupTerpesan > 0 ? `Minimal ${cupTerpesan} cup (pesanan aktif)` : undefined}
           error={errorKuotaAktif ?? err("kuota")}
         >
-          <Input
+          <AngkaRibuanInput
             id="kuota"
-            type="number"
-            inputMode="numeric"
-            className="h-11"
-            aria-invalid={!!(errorKuotaAktif ?? err("kuota"))}
-            aria-describedby={d("kuota")}
-            {...angka("kuota")}
+            name="kuota"
+            control={control}
+            invalid={!!(errorKuotaAktif ?? err("kuota"))}
+            ariaDescribedBy={d("kuota")}
           />
         </Field>
         <Field id="maks_per_order" label="Maksimal Cup per Transaksi" error={err("maks_per_order")}>
-          <Input
+          <AngkaRibuanInput
             id="maks_per_order"
-            type="number"
-            inputMode="numeric"
-            className="h-11"
-            aria-invalid={!!err("maks_per_order")}
-            aria-describedby={d("maks_per_order")}
-            {...angka("maks_per_order")}
+            name="maks_per_order"
+            control={control}
+            invalid={!!err("maks_per_order")}
+            ariaDescribedBy={d("maks_per_order")}
           />
         </Field>
         <Field id="maks_topping" label="Maksimal Topping per Cup" error={err("maks_topping")}>
-          <Input
+          <AngkaRibuanInput
             id="maks_topping"
-            type="number"
-            inputMode="numeric"
-            className="h-11"
-            aria-invalid={!!err("maks_topping")}
-            aria-describedby={d("maks_topping")}
-            {...angka("maks_topping")}
+            name="maks_topping"
+            control={control}
+            invalid={!!err("maks_topping")}
+            ariaDescribedBy={d("maks_topping")}
           />
         </Field>
         <Field id="buka_at" label="Waktu Buka PO (WIB)" error={err("buka_at")}>

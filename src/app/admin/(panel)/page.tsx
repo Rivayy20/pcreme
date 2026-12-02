@@ -1,3 +1,4 @@
+import { Store } from "lucide-react";
 import Link from "next/link";
 import { PeriodSelect } from "@/components/admin/PeriodSelect";
 import { ShareFormCard } from "@/components/admin/ShareFormCard";
@@ -7,8 +8,9 @@ import { pilihPeriode } from "@/lib/admin";
 import { rupiah, tanggalJam } from "@/lib/format";
 import { parseCatatanPesanan } from "@/lib/order-meta";
 import { getPoInfo } from "@/lib/po";
+import { isPosSchemaMissingError } from "@/lib/pos";
 import { createClient } from "@/lib/supabase/server";
-import type { Order, PoPeriod, RekapPeriode } from "@/lib/types";
+import type { Order, PoPeriod, PosSession, PosTransaction, RekapPeriode } from "@/lib/types";
 
 export const metadata = { title: "Ringkasan Dashboard" };
 
@@ -63,7 +65,10 @@ export default async function AdminRingkasanPage({ searchParams }: PageProps<"/a
     );
   }
 
-  const [poInfo, rekapRes, ordersRes] = await Promise.all([
+  const todayWib = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
+  const startOfTodayWibIso = `${todayWib}T00:00:00+07:00`;
+
+  const [poInfo, rekapRes, ordersRes, posSessionRes, posTxTodayRes] = await Promise.all([
     getPoInfo(),
     supabase.from("v_rekap_periode").select("*").eq("period_id", terpilih.id).maybeSingle<RekapPeriode>(),
     supabase
@@ -74,7 +79,27 @@ export default async function AdminRingkasanPage({ searchParams }: PageProps<"/a
       .eq("period_id", terpilih.id)
       .order("created_at", { ascending: false })
       .returns<OrderRingkas[]>(),
+    supabase
+      .from("pos_sessions")
+      .select("id, location_note, opened_at")
+      .eq("status", "open")
+      .limit(1)
+      .maybeSingle<Pick<PosSession, "id" | "location_note" | "opened_at">>(),
+    supabase
+      .from("pos_transactions")
+      .select("total, total_cups, status")
+      .gte("created_at", startOfTodayWibIso)
+      .returns<Pick<PosTransaction, "total" | "total_cups" | "status">[]>(),
   ]);
+
+  const posBelumMigrasi =
+    isPosSchemaMissingError(posSessionRes.error) || isPosSchemaMissingError(posTxTodayRes.error);
+  const posOpenSession = !posBelumMigrasi ? (posSessionRes.data ?? null) : null;
+  const posTxCompleted = !posBelumMigrasi
+    ? (posTxTodayRes.data ?? []).filter((t) => t.status === "completed")
+    : [];
+  const posOmzetHariIni = posTxCompleted.reduce((acc, t) => acc + t.total, 0);
+  const posCupHariIni = posTxCompleted.reduce((acc, t) => acc + t.total_cups, 0);
 
   const rekap = rekapRes.data;
   const semuaOrder = ordersRes.data ?? [];
@@ -114,6 +139,56 @@ export default async function AdminRingkasanPage({ searchParams }: PageProps<"/a
         status={poInfo.data?.ada_po ? poInfo.data.status : null}
         namaPo={poInfo.data?.ada_po ? poInfo.data.nama : undefined}
       />
+
+      {/* Ringkasan Kasir Langsung (POS) Hari Ini */}
+      <section
+        aria-label="Ringkasan kasir langsung POS"
+        className="flex flex-col justify-between gap-3 rounded-3xl border bg-card p-4 shadow-2xs sm:flex-row sm:items-center sm:p-5"
+      >
+        <div className="flex items-start gap-3">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
+            <Store className="size-5" aria-hidden />
+          </span>
+          <div className="space-y-0.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-heading text-base font-bold text-foreground">
+                Kasir Langsung (POS) Hari Ini
+              </h2>
+              {posBelumMigrasi ? (
+                <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900">
+                  Perlu Setup SQL
+                </span>
+              ) : posOpenSession ? (
+                <span className="rounded-full bg-emerald-600 px-2.5 py-0.5 text-[11px] font-bold text-white">
+                  Kasir Buka
+                </span>
+              ) : (
+                <span className="rounded-full border bg-muted px-2.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                  Kasir Tutup
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-muted-foreground sm:text-sm">
+              {posBelumMigrasi ? (
+                "Jalankan migrasi POS di Supabase SQL Editor untuk mulai mencatat jualan langsung."
+              ) : (
+                <>
+                  <strong>{posCupHariIni} cup</strong> terjual · Omzet{" "}
+                  <strong className="text-foreground">{rupiah(posOmzetHariIni)}</strong>{" "}
+                  ({posTxCompleted.length} transaksi)
+                  {posOpenSession?.location_note ? ` · ${posOpenSession.location_note}` : ""}
+                </>
+              )}
+            </p>
+          </div>
+        </div>
+        <Link
+          href="/admin/kasir"
+          className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-2xl bg-primary px-5 text-sm font-bold text-primary-foreground transition-opacity hover:opacity-90"
+        >
+          Buka Kasir →
+        </Link>
+      </section>
 
       {rekapRes.error && <Galat pesan={`Gagal memuat rekap: ${rekapRes.error.message}`} />}
       {ordersRes.error && <Galat pesan={`Gagal memuat daftar pesanan: ${ordersRes.error.message}`} />}

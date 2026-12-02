@@ -7,6 +7,27 @@ export function rupiah(n: number): string {
   return `Rp${rupiahFmt.format(n)}`;
 }
 
+/** Format input angka mentah atau number menjadi string berpemisah titik (mis. 30000 -> "30.000"). */
+export function formatAngkaRibuan(value: string | number | null | undefined): string {
+  if (value === null || value === undefined) return "";
+  let digits = "";
+  if (typeof value === "number") {
+    if (!Number.isFinite(value) || value < 0) return "";
+    digits = String(Math.floor(value));
+  } else {
+    digits = value.replace(/\D/g, "");
+  }
+  if (!digits) return "";
+  const normalized = digits.replace(/^0+(?=\d)/, "");
+  return normalized.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+}
+
+/** Parse string angka berpemisah titik kembali ke number bulat non-negatif. */
+export function parseAngkaRibuan(input: string): number {
+  const digits = input.replace(/\D/g, "");
+  return digits ? Number(digits) : 0;
+}
+
 const tanggalFmt = new Intl.DateTimeFormat("id-ID", {
   timeZone: TZ,
   weekday: "long",

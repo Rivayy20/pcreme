@@ -260,3 +260,89 @@ export interface RekapPengambilan {
   jumlah_cup: number;
   sudah_selesai: number;
 }
+
+// ---------- POS Kasir (penjualan langsung) ----------
+
+export type PosPaymentMethod = "cash" | "qris" | "transfer";
+export type PosSessionStatus = "open" | "closed";
+export type PosTransactionStatus = "completed" | "voided";
+
+export interface PosSettings {
+  id: number;
+  base_price: number;
+  free_topping_limit: number;
+  extra_topping_price: number;
+  store_name: string;
+  updated_at: string;
+}
+
+export interface PosSession {
+  id: string;
+  opened_by: string;
+  location_note: string | null;
+  opened_at: string;
+  closed_at: string | null;
+  opening_cash: number;
+  expected_cash: number | null;
+  actual_cash: number | null;
+  cash_difference: number | null;
+  status: PosSessionStatus;
+  close_notes: string | null;
+}
+
+export interface PosTransactionItem {
+  id: string;
+  transaction_id: string;
+  rasa: string;
+  is_mix: boolean;
+  rasa_mix: string[];
+  topping: string[];
+  extra_topping_count: number;
+  extra_topping_fee: number;
+  base_price: number;
+  unit_price: number;
+  qty: number;
+  subtotal: number;
+}
+
+export interface PosTransaction {
+  id: string;
+  receipt_no: string;
+  session_id: string;
+  cashier_email: string;
+  customer_name: string | null;
+  payment_method: PosPaymentMethod;
+  subtotal: number;
+  discount: number;
+  total: number;
+  amount_paid: number;
+  change_amount: number;
+  total_cups: number;
+  status: PosTransactionStatus;
+  void_reason: string | null;
+  voided_at: string | null;
+  voided_by: string | null;
+  notes: string | null;
+  created_at: string;
+}
+
+export interface PosTransactionWithItems extends PosTransaction {
+  pos_transaction_items: PosTransactionItem[];
+}
+
+export interface PosCartItem {
+  id: string;
+  rasa: string;
+  isMix: boolean;
+  rasaMix: string[];
+  topping: string[];
+  qty: number;
+}
+
+export interface PosCreateItemPayload {
+  rasa: string;
+  is_mix: boolean;
+  rasa_mix: string[];
+  topping: string[];
+  qty: number;
+}
